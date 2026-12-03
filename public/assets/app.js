@@ -28,7 +28,7 @@ function getOrderTimeMinutes() {
 
 function isOrderOpen() {
   const nowMinutes = getOrderTimeMinutes();
-  return nowMinutes >= ORDER_START_MINUTES && nowMinutes <= ORDER_END_MINUTES;
+  return nowMinutes >= ORDER_START_MINUTES && nowMinutes < ORDER_END_MINUTES;
 }
 
 function updateOrderHoursUI() {
@@ -40,11 +40,14 @@ function updateOrderHoursUI() {
   if (banner) banner.hidden = open;
 
   if (addBtn) {
-    addBtn.disabled = !open;
+    addBtn.disabled = !open || !state.menu;
+    addBtn.querySelector("strong").textContent = open ? (editingId === null ? "Continuar pedido" : "Salvar e continuar") : "Pedidos encerrados";
     addBtn.classList.toggle('is-closed', !open);
-    addBtn.setAttribute('aria-disabled', String(!open));
+    addBtn.setAttribute('aria-disabled', String(addBtn.disabled));
   }
 
+  if ($('checkoutBtn')) $('checkoutBtn').disabled = !open || !state.items.length;
+  if ($('anotherMarmitaBtn')) $('anotherMarmitaBtn').disabled = !open;
   if (whatsappBtn) {
     whatsappBtn.disabled = !open;
     whatsappBtn.classList.toggle('is-closed', !open);
@@ -81,6 +84,64 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+let stage = 1;
+let editingId = null;
+
+function showStage(next) {
+  stage = next;
+  hideError();
+  $('wizardBuild').hidden = next !== 1;
+  $('wizardReview').hidden = next !== 2;
+  $('wizardCheckout').hidden = next !== 3;
+  $('wizardDock').hidden = next === 2;
+  document.body.classList.toggle('has-wizard-dock', next !== 2);
+  $('buildDock').hidden = next !== 1;
+  $('checkoutDock').hidden = next !== 3;
+  $('backFromBuilder').hidden = !state.items.length;
+  $('stageLabel').textContent = `Etapa ${next} de 3`;
+  $('pedido-title').textContent = ['Monte sua marmita', 'Confira seu pedido', 'Finalize seu pedido'][next - 1];
+  document.querySelectorAll('[data-progress]').forEach(el => {
+    const n = Number(el.dataset.progress);
+    el.classList.toggle('is-complete', n < next);
+    if (n === next) el.setAttribute('aria-current', 'step');
+    else el.removeAttribute('aria-current');
+  });
+  updateDraftTotal();
+  updateOrderHoursUI();
+  $('pedido-title').focus({preventScroll: true});
+  $('pedido-title').closest('.order-panel').scrollIntoView({block: 'start', behavior: 'instant'});
+}
+function updateDraftTotal() {
+  const qty = Number($('quantity').value);
+  $('draftTotal').textContent = money(SIZES[state.size].price * (Number.isInteger(qty) && qty >= 1 && qty <= 20 ? qty : 1));
+  $('draftLabel').textContent = editingId === null ? 'Esta marmita' : 'Editando marmita';
+}
+function startNewDraft() {
+  if (!ensureOrderOpen()) return;
+  editingId = null;
+  resetDraftForNextItem();
+  chooseSize('mini');
+  state.rice = state.menu.arrozOptions[0];
+  renderRice();
+  showStage(1);
+}
+function editCartItem(id) {
+  if (!ensureOrderOpen()) return;
+  const item = state.items.find(i => i.id === id);
+  if (!item) return;
+  editingId = id;
+  for (const key of ['rice','beans','farofa','skipRefogado','skipMassa']) state[key] = item[key];
+  for (const key of ['refogados','massas','carnes']) state[key] = [...item[key]];
+  $('quantity').value = String(item.qty);
+  chooseSize(item.size);
+  renderAll();
+  showStage(1);
+}
+function cancelDraft() {
+  editingId = null;
+  showStage(2);
+}
+
 
 async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 7000) {
   const controller = new AbortController();
@@ -110,6 +171,7 @@ async function loadMenu() {
   state.menu.arrozOptions = riceOptions;
   state.rice = riceOptions[0] || 'Arroz Branco';
   renderAll();
+  updateOrderHoursUI();
 }
 
 function renderAll() {
@@ -150,6 +212,7 @@ function renderRice() {
     btn.type = 'button';
     btn.textContent = name.replace(/^Arroz\s+/i, '');
     btn.className = name === state.rice ? 'is-selected' : '';
+    btn.setAttribute("aria-pressed", String(name === state.rice));
     btn.addEventListener('click', () => {
       state.rice = name;
       renderRice();
@@ -193,6 +256,7 @@ function renderOptions(containerId, options, stateKey) {
     skipBtn.type = 'button';
     const skipSelected = state[skipKey];
     skipBtn.className = `option-btn${skipSelected ? ' is-selected' : ''}`;
+    skipBtn.setAttribute("aria-pressed", String(skipSelected));
     const label = stateKey === 'refogados' ? 'Não quero refogado' : 'Não quero massa';
     skipBtn.innerHTML = `<span class="checkmark">✓</span><span>${label}</span>`;
     skipBtn.addEventListener('click', () => {
@@ -220,6 +284,7 @@ function renderOptions(containerId, options, stateKey) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `option-btn${selected ? ' is-selected' : ''}`;
+    btn.setAttribute("aria-pressed", String(selected));
     btn.innerHTML = `<span class="checkmark">✓</span><span>${escapeHtml(name)}</span>`;
     btn.addEventListener('click', () => toggleOption(stateKey, name, options));
     host.appendChild(btn);
@@ -280,6 +345,7 @@ function chooseSize(size) {
   if (state.menu) updateLimits();
   hideBuilderStatus();
   hideError();
+  updateDraftTotal();
 }
 
 function labelFor(key, count) {
@@ -328,8 +394,8 @@ function addMarmita() {
 
   const size = SIZES[state.size];
   const qty = Number($('quantity').value);
-  state.items.push({
-    id: state.nextItemId++,
+  const item = {
+    id: editingId ?? state.nextItemId++,
     size: state.size,
     sizeLabel: size.label,
     unitPrice: size.price,
@@ -342,13 +408,15 @@ function addMarmita() {
     refogados: [...state.refogados],
     massas: [...state.massas],
     carnes: [...state.carnes]
-  });
-
-  hideError();
-  showBuilderStatus(`${qty} ${qty === 1 ? 'marmita adicionada' : 'marmitas adicionadas'} ao pedido.`);
-  resetDraftForNextItem();
+  };
+  const wasEditing = editingId !== null;
+  if (wasEditing) state.items = state.items.map(old => old.id === editingId ? item : old);
+  else state.items.push(item);
+  editingId = null;
   renderCart();
   updatePriceSummary();
+  showStage(2);
+  showBuilderStatus(wasEditing ? 'Marmita atualizada!' : `${qty} ${qty === 1 ? 'marmita incluída' : 'marmitas incluídas'} no seu pedido!`);
 }
 
 function resetDraftForNextItem() {
@@ -381,7 +449,8 @@ function renderCart() {
   $('cartCount').textContent = `${totalQty} ${totalQty === 1 ? 'marmita' : 'marmitas'}`;
   $('cartEmpty').hidden = state.items.length > 0;
   $('clearCartBtn').hidden = state.items.length === 0;
-  $('addMarmitaBtn').querySelector('strong').textContent = state.items.length ? 'Adicionar outra marmita' : 'Adicionar marmita ao pedido';
+  $('reviewSubtotal').textContent = money(getTotals().subtotal);
+  $('checkoutBtn').disabled = !state.items.length || !isOrderOpen();
 
   state.items.forEach((item, index) => {
     const div = document.createElement('article');
@@ -400,7 +469,8 @@ function renderCart() {
         <span>Massa: ${item.skipMassa ? 'Não quero' : escapeHtml(item.massas.join(' + ') || '—')}</span>
         <span>Carne: ${escapeHtml(formatCarnes(item))}</span>
       </div>
-      <button class="remove-item-btn" type="button" data-remove-item="${item.id}">Remover</button>`;
+      <div class="cart-item-actions"><button class="edit-item-btn" type="button" data-edit-item="${item.id}">Editar marmita</button>
+      <button class="remove-item-btn" type="button" data-remove-item="${item.id}">Remover</button></div>`;
     host.appendChild(div);
   });
 }
@@ -409,15 +479,19 @@ function removeCartItem(id) {
   state.items = state.items.filter(item => item.id !== id);
   renderCart();
   updatePriceSummary();
+  hideBuilderStatus();
   hideError();
+  if (!state.items.length) startNewDraft();
 }
 
 function clearCart() {
+  if (!window.confirm('Deseja remover todas as marmitas do pedido?')) return;
   state.items = [];
   renderCart();
   updatePriceSummary();
   hideBuilderStatus();
   hideError();
+  startNewDraft();
 }
 
 function showBuilderStatus(message) {
@@ -484,12 +558,12 @@ function updatePriceSummary() {
 }
 
 function validateOrder() {
-  if (!state.items.length) return 'Adicione pelo menos uma marmita ao pedido.';
+  if (!state.items.length) return 'Monte pelo menos uma marmita para continuar.';
   if (!$('customerName').value.trim()) return 'Informe seu nome antes de enviar o pedido.';
   if (!state.payment) return 'Escolha a forma de pagamento.';
 
   if (state.fulfillment === 'delivery') {
-    if (!$('deliveryCep').value.trim()) return 'Informe o CEP para entrega.';
+    if ($('deliveryCep').value.replace(/\D/g,'').length !== 8) return 'Informe o CEP com 8 números para entrega.';
     if (!$('deliveryStreet').value.trim()) return 'Informe o endereço/rua para entrega.';
     if (!$('deliveryNumber').value.trim()) return 'Informe o número do endereço.';
   }
@@ -725,6 +799,23 @@ function money(value) {
 function showError(message) {
   const box = $('formError');
   box.textContent = message;
+  const text = message.toLowerCase();
+  let target = null;
+  if (stage === 1) {
+    if (text.includes('refogado')) target = $('refogados');
+    else if (text.includes('massa') && !text.includes('massas valaretto')) target = $('massas');
+    else if (text.includes('carne')) target = $('carnes');
+    else if (text.includes('quantidade')) target = $('quantity');
+  } else if (stage === 3) {
+    if (text.includes('nome')) target = $('customerName');
+    else if (text.includes('cep')) target = $('deliveryCep');
+    else if (text.includes('rua')) target = $('deliveryStreet');
+    else if (text.includes('número')) target = $('deliveryNumber');
+    else if (text.includes('troco')) target = $('changeFor');
+    else if (text.includes('pagamento')) target = document.querySelector('.payment-grid');
+  }
+  const group = target?.closest('.form-section') || $('pedido-title').closest('.section-heading');
+  group.insertAdjacentElement('afterbegin', box);
   box.hidden = false;
   box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -736,16 +827,28 @@ function escapeHtml(value = '') { return String(value).replace(/[&<>'"]/g, c => 
 document.querySelectorAll('.size-card').forEach(btn => btn.addEventListener('click', () => chooseSize(btn.dataset.size)));
 document.querySelectorAll('.fulfillment-card').forEach(btn => btn.addEventListener('click', () => chooseFulfillment(btn.dataset.mode)));
 document.querySelectorAll('.payment-card').forEach(btn => btn.addEventListener('click', () => choosePayment(btn.dataset.payment)));
-$('quantity').addEventListener('input', hideBuilderStatus);
+$('quantity').addEventListener('input', () => { hideBuilderStatus(); hideError(); updateDraftTotal(); });
 $('addMarmitaBtn').addEventListener('click', addMarmita);
 $('clearCartBtn').addEventListener('click', clearCart);
+$('anotherMarmitaBtn').addEventListener('click', startNewDraft);
+$('checkoutBtn').addEventListener('click', () => {
+  if (!ensureOrderOpen() || !state.items.length) return;
+  hideBuilderStatus();
+  showStage(3);
+});
+$('backFromBuilder').addEventListener('click', cancelDraft);
+$('backToReview').addEventListener('click', () => showStage(2));
 $('cartItems').addEventListener('click', (event) => {
+  const edit = event.target.closest('[data-edit-item]');
+  if (edit) return editCartItem(Number(edit.dataset.editItem));
   const btn = event.target.closest('[data-remove-item]');
   if (!btn) return;
   removeCartItem(Number(btn.dataset.removeItem));
 });
 $('whatsappBtn').addEventListener('click', sendWhatsApp);
 
+document.body.classList.add('has-wizard-dock');
+updateDraftTotal();
 updateOrderHoursUI();
 setInterval(updateOrderHoursUI, 30000);
 
