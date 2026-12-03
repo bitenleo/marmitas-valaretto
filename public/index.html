@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=20261026-horario-pedidos" />
+  <link rel="stylesheet" href="assets/styles.css?v=20261203-pedido-guiado" />
 </head>
 <body>
   <header class="hero">
@@ -41,8 +41,8 @@
       <img class="brand-logo" src="assets/logo.png" alt="Massas Valaretto Rotisserie" />
       <div class="hero__copy">
         <span class="eyebrow">Marmita do dia</span>
-        <h1>Monte seu pedido do seu jeito.</h1>
-        <p>Escolha suas marmitas, informe a forma de recebimento e envie o pedido direto pelo WhatsApp.</p>
+        <h1>Sua marmita em 3 passos.</h1>
+        <p>Monte sua marmita, confira seu pedido e finalize pelo WhatsApp.</p>
       </div>
     </div>
   </header>
@@ -61,12 +61,20 @@
     <section class="order-panel" aria-labelledby="pedido-title">
       <div class="section-heading">
         <div>
-          <span class="eyebrow eyebrow--green">Pedido</span>
-          <h2 id="pedido-title">Monte sua marmita</h2>
+          <span class="eyebrow eyebrow--green" id="stageLabel">Etapa 1 de 3</span>
+          <h2 id="pedido-title" tabindex="-1">Monte sua marmita</h2>
         </div>
         <span id="menuDate" class="date-pill">Carregando cardápio...</span>
       </div>
 
+      <nav class="wizard-progress" aria-label="Etapas do pedido">
+        <span data-progress="1" aria-current="step"><b>1</b> Montar</span>
+        <span data-progress="2"><b>2</b> Conferir</span>
+        <span data-progress="3"><b>3</b> Finalizar</span>
+      </nav>
+      <div id="wizardBuild">
+      <button id="backFromBuilder" class="wizard-back" type="button" hidden>← Voltar ao meu pedido</button>
+      <p class="wizard-intro">Escolha o tamanho e os ingredientes. Depois toque em <strong>Continuar pedido</strong>.</p>
       <div class="size-grid" id="sizeGrid">
         <button class="size-card is-selected" type="button" data-size="mini" aria-pressed="true">
           <div class="size-card__top"><span class="size-dot size-dot--mini"></span><strong>Mini</strong><span>R$ 20,00</span></div>
@@ -120,15 +128,22 @@
 
       <div class="form-section add-marmita-card">
         <div class="form-title-row">
-          <div><span class="step">05</span><h3>Adicionar ao pedido</h3></div>
-          <span class="selection-limit">Você pode adicionar várias</span>
+          <div><span class="step">05</span><h3>Quantidade</h3></div>
+          <span class="selection-limit">Marmitas iguais a esta</span>
         </div>
         <div class="add-marmita-row">
           <label class="qty-field"><span>Quantidade desta marmita</span><input id="quantity" type="number" min="1" max="20" value="1" inputmode="numeric" /></label>
-          <button id="addMarmitaBtn" class="add-marmita-btn" type="button"><span>＋</span><strong>Adicionar marmita ao pedido</strong></button>
         </div>
-        <div id="builderStatus" class="builder-status" hidden></div>
+      </div>
+      </div>
 
+      <div id="wizardReview" hidden>
+        <div id="builderStatus" class="builder-status" role="status" hidden></div>
+        <h3 class="wizard-question">Deseja mais alguma marmita?</h3>
+        <div class="wizard-actions">
+          <button id="anotherMarmitaBtn" class="wizard-secondary" type="button">Sim, quero mais uma marmita <span aria-hidden="true">＋</span></button>
+          <button id="checkoutBtn" class="wizard-primary" type="button">Não, quero finalizar meu pedido <span aria-hidden="true">→</span></button>
+        </div>
         <div class="cart-box">
           <div class="cart-head">
             <div><strong>Seu pedido</strong><small id="cartCount">0 marmitas</small></div>
@@ -137,10 +152,19 @@
           <div id="cartEmpty" class="cart-empty">Nenhuma marmita adicionada ainda.</div>
           <div id="cartItems" class="cart-items"></div>
         </div>
+        <div class="wizard-review-total"><strong>Subtotal das marmitas</strong><strong id="reviewSubtotal">R$ 0,00</strong></div>
       </div>
 
+      <div id="wizardCheckout" hidden>
+      <button id="backToReview" class="wizard-back" type="button">← Voltar e conferir marmitas</button>
+      <div class="form-section customer-card">
+        <div class="form-title-row"><div><h3>Qual é seu nome?</h3></div></div>
+        <div class="input-grid customer-input-grid">
+          <label><span>Nome</span><input id="customerName" type="text" autocomplete="name" placeholder="Seu nome" /></label>
+        </div>
+      </div>
       <div class="form-section">
-        <div class="form-title-row"><div><span class="step">06</span><h3>Como deseja receber?</h3></div></div>
+        <div class="form-title-row"><div><h3>Como deseja receber?</h3></div></div>
         <div class="fulfillment-grid">
           <button class="fulfillment-card is-selected" type="button" data-mode="pickup" aria-pressed="true">
             <span class="fulfillment-icon">🏪</span><span><strong>Retirada na loja</strong><small>Sem taxa de entrega</small></span>
@@ -179,7 +203,7 @@
 
       <div class="form-section payment-section">
         <div class="form-title-row">
-          <div><span class="step">07</span><h3>Forma de pagamento</h3></div>
+          <div><h3>Forma de pagamento</h3></div>
           <span class="helper" id="paymentHelper">Escolha uma opção</span>
         </div>
         <div class="payment-grid">
@@ -199,25 +223,15 @@
         <p id="pixNotice" class="payment-notice">Não há pagamento antecipado pelo site.</p>
       </div>
 
-      <div class="form-section customer-card">
-        <div class="form-title-row"><div><span class="step">08</span><h3>Seus dados</h3></div></div>
-        <div class="input-grid customer-input-grid">
-          <label><span>Nome</span><input id="customerName" type="text" autocomplete="name" placeholder="Seu nome" /></label>
-        </div>
-      </div>
-
       <div class="price-summary">
         <div><span>Subtotal das marmitas</span><strong id="subtotalValue">R$ 0,00</strong></div>
         <div><span>Entrega</span><strong id="deliveryValue">Grátis (retirada)</strong></div>
         <div class="price-summary__total"><span>Total do pedido</span><strong id="totalValue">R$ 0,00</strong></div>
       </div>
 
+      <p class="wizard-final-note">Ao continuar, o WhatsApp abrirá com seu pedido. Toque em enviar no WhatsApp para concluir.</p>
+      </div>
       <div id="formError" class="form-error" role="alert" hidden></div>
-      <button id="whatsappBtn" class="whatsapp-btn" type="button">
-        <span class="whatsapp-icon">✆</span>
-        <span><strong>Enviar pedido no WhatsApp</strong><small>17 98113-0555</small></span>
-        <span class="arrow">→</span>
-      </button>
       <p id="menuNotice" class="notice"></p>
     </section>
 
@@ -238,9 +252,22 @@
     </aside>
   </main>
 
+  <div id="wizardDock" class="wizard-dock">
+    <div id="buildDock" class="wizard-dock-inner">
+      <div class="dock-total"><small id="draftLabel">Sua marmita</small><strong id="draftTotal">R$ 20,00</strong></div>
+      <button id="addMarmitaBtn" class="add-marmita-btn" type="button"><strong>Continuar pedido</strong><span aria-hidden="true">→</span></button>
+    </div>
+    <div id="checkoutDock" class="wizard-dock-inner" hidden>
+      <button id="whatsappBtn" class="whatsapp-btn" type="button">
+        <span class="whatsapp-icon">✆</span>
+        <span><strong>Enviar pedido no WhatsApp</strong><small>17 98113-0555</small></span>
+        <span class="arrow">→</span>
+      </button>
+    </div>
+  </div>
   <footer class="site-footer">
     <div class="container"><img src="assets/logo.png" alt="Massas Valaretto" /><p>Pedido de marmita • atendimento via WhatsApp</p></div>
   </footer>
-  <script src="assets/app.js?v=20261026-horario-pedidos" defer></script>
+  <script src="assets/app.js?v=20261203-pedido-guiado" defer></script>
 </body>
 </html>
