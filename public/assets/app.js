@@ -1,8 +1,8 @@
 const WHATSAPP_NUMBER = '5517981130555';
 const SIZES = {
-  mini: { label: 'Mini', price: 20, refogados: 1, massas: 1, carnes: 1 },
-  medio: { label: 'Médio', price: 25, refogados: 1, massas: 1, carnes: 2 },
-  grande: { label: 'Grande', price: 35, refogados: 1, massas: 2, carnes: 2 }
+  mini: { label: 'Mini', price: 25, refogados: 1, massas: 1, carnes: 1 },
+  medio: { label: 'Médio', price: 30, refogados: 1, massas: 1, carnes: 2 },
+  grande: { label: 'Grande', price: 40, refogados: 1, massas: 2, carnes: 2 }
 };
 const PAYMENT_LABELS = {
   card: 'Cartão',
