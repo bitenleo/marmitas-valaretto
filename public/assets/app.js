@@ -33,30 +33,13 @@ function isOrderOpen() {
 
 function updateOrderHoursUI() {
   const open = isOrderOpen();
-  const banner = $('orderHoursBanner');
-  const addBtn = $('addMarmitaBtn');
-  const whatsappBtn = $('whatsappBtn');
-
-  if (banner) banner.hidden = open;
-
-  if (addBtn) {
-    addBtn.disabled = !open || !state.menu;
-    addBtn.querySelector("strong").textContent = open ? (editingId === null ? "Continuar pedido" : "Salvar e continuar") : "Pedidos encerrados";
-    addBtn.classList.toggle('is-closed', !open);
-    addBtn.setAttribute('aria-disabled', String(addBtn.disabled));
-  }
-
-  if ($('checkoutBtn')) $('checkoutBtn').disabled = !open || !state.items.length;
-  if ($('anotherMarmitaBtn')) $('anotherMarmitaBtn').disabled = !open;
-  if (whatsappBtn) {
-    whatsappBtn.disabled = !open;
-    whatsappBtn.classList.toggle('is-closed', !open);
-    whatsappBtn.setAttribute('aria-disabled', String(!open));
-    const title = whatsappBtn.querySelector('strong');
-    const detail = whatsappBtn.querySelector('small');
-    if (title) title.textContent = open ? 'Enviar pedido no WhatsApp' : 'Pedidos encerrados';
-    if (detail) detail.textContent = open ? '17 98113-0555' : 'Pedidos das 07:00 às 13:30';
-  }
+  $('orderHoursBanner').hidden = open;
+  document.querySelectorAll('.size-card').forEach(btn => {btn.disabled = !state.menu;});
+  $('addMarmitaBtn').disabled = !open || !state.menu || !state.size;
+  $('addMarmitaBtn').querySelector('strong').textContent = !open ? 'Pedidos encerrados' : !state.size ? 'Escolha o tamanho' : editingId !== null ? 'Salvar marmita' : 'Finalizar pedido';
+  $('anotherMarmitaBtn').disabled = !open;
+  $('whatsappBtn').disabled = !open || !state.items.length;
+  $('whatsappBtn').querySelector('strong').textContent = open ? 'Enviar no WhatsApp' : 'Pedidos encerrados';
 }
 
 function ensureOrderOpen() {
@@ -68,7 +51,7 @@ function ensureOrderOpen() {
 
 const state = {
   menu: null,
-  size: 'mini',
+  size: null,
   rice: '',
   beans: true,
   farofa: true,
@@ -79,7 +62,7 @@ const state = {
   carnes: [],
   items: [],
   nextItemId: 1,
-  fulfillment: 'pickup',
+  fulfillment: null,
   payment: ''
 };
 
@@ -91,15 +74,11 @@ function showStage(next) {
   stage = next;
   hideError();
   $('wizardBuild').hidden = next !== 1;
-  $('wizardReview').hidden = next !== 2;
-  $('wizardCheckout').hidden = next !== 3;
-  $('wizardDock').hidden = next === 2;
-  document.body.classList.toggle('has-wizard-dock', next !== 2);
+  $('wizardCheckout').hidden = next !== 2;
   $('buildDock').hidden = next !== 1;
-  $('checkoutDock').hidden = next !== 3;
+  $('checkoutDock').hidden = next !== 2;
   $('backFromBuilder').hidden = !state.items.length;
-  $('stageLabel').textContent = `Etapa ${next} de 3`;
-  $('pedido-title').textContent = ['Monte sua marmita', 'Confira seu pedido', 'Finalize seu pedido'][next - 1];
+  $('pedido-title').textContent = next === 1 ? (editingId !== null ? 'Editar marmita' : 'Monte sua marmita') : 'Finalize seu pedido';
   document.querySelectorAll('[data-progress]').forEach(el => {
     const n = Number(el.dataset.progress);
     el.classList.toggle('is-complete', n < next);
@@ -107,24 +86,30 @@ function showStage(next) {
     else el.removeAttribute('aria-current');
   });
   updateDraftTotal();
+  updatePriceSummary();
   updateOrderHoursUI();
   $('pedido-title').focus({preventScroll: true});
-  $('pedido-title').closest('.order-panel').scrollIntoView({block: 'start', behavior: 'instant'});
+  window.scrollTo({top:0,behavior:'instant'});
 }
+
 function updateDraftTotal() {
-  const qty = Number($('quantity').value);
-  $('draftTotal').textContent = money(SIZES[state.size].price * (Number.isInteger(qty) && qty >= 1 && qty <= 20 ? qty : 1));
-  $('draftLabel').textContent = editingId === null ? 'Esta marmita' : 'Editando marmita';
+  const qty = Number($('quantity').value) || 1;
+  $('quantityMinus').disabled = qty <= 1;
+  $('quantityPlus').disabled = qty >= 20;
+  $('draftTotal').textContent = state.size ? money(SIZES[state.size].price * qty) : '—';
+  $('draftLabel').textContent = !state.size ? 'Tamanho' : qty === 1 ? '1 marmita' : `${qty} marmitas`;
 }
+
 function startNewDraft() {
   if (!ensureOrderOpen()) return;
   editingId = null;
   resetDraftForNextItem();
-  chooseSize('mini');
+  chooseSize(null);
   state.rice = state.menu.arrozOptions[0];
   renderRice();
   showStage(1);
 }
+
 function editCartItem(id) {
   if (!ensureOrderOpen()) return;
   const item = state.items.find(i => i.id === id);
@@ -157,36 +142,34 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 7000) {
 
 async function loadMenu() {
   try {
-    state.menu = await fetchJsonWithTimeout(`/api/menu?t=${Date.now()}`);
-  } catch (apiError) {
-    try {
-      state.menu = await fetchJsonWithTimeout(`/menu.json?t=${Date.now()}`);
-    } catch (fallbackError) {
-      $('menuDate').textContent = 'Cardápio indisponível';
-      showError('Não foi possível carregar o cardápio. Atualize a página em alguns instantes.');
-      return;
+    const menu = await fetchJsonWithTimeout(`/api/menu?t=${Date.now()}`);
+    if (!Array.isArray(menu.carnes) || !menu.carnes.some(v=>String(v).trim())) throw new Error('Sem carnes');
+    state.menu = menu;
+    for (const key of ['refogados','massas','carnes']) {
+      state.menu[key] = Array.isArray(menu[key]) ? [...new Set(menu[key].map(String).map(v=>v.trim()).filter(Boolean))] : [];
     }
+    state.menu.arrozOptions = normalizeRiceOptions(menu.arrozOptions);
+    state.rice = state.menu.arrozOptions[0];
+    renderAll();
+    updateOrderHoursUI();
+  } catch (error) {
+    $('menuDate').textContent = 'Cardápio indisponível';
+    $('menuNotice').textContent = 'Não conseguimos carregar o cardápio agora. Atualize a página para tentar novamente.';
+    state.menu = null;
+    updateOrderHoursUI();
   }
-  const riceOptions = normalizeRiceOptions(state.menu.arrozOptions);
-  state.menu.arrozOptions = riceOptions;
-  state.rice = riceOptions[0] || 'Arroz Branco';
-  renderAll();
-  updateOrderHoursUI();
 }
 
 function renderAll() {
   $('menuDate').textContent = `Cardápio • ${state.menu.date || 'Hoje'}`;
   $('menuNotice').textContent = state.menu.notice || '';
   renderRice();
-  renderBooleanChoice('beanOptions', 'beans', 'Com feijão', 'Sem feijão');
-  renderBooleanChoice('farofaOptions', 'farofa', 'Com farofa', 'Sem farofa');
-  renderOptions('refogados', state.menu.refogados || [], 'refogados');
-  renderOptions('massas', state.menu.massas || [], 'massas');
-  renderOptions('carnes', state.menu.carnes || [], 'carnes');
-  renderSummary('summaryRefogados', state.menu.refogados || []);
-  renderSummary('summaryMassas', state.menu.massas || []);
-  renderSummary('summaryCarnes', state.menu.carnes || []);
-  updateLimits();
+  renderBooleanChoice('beanOptions', 'beans', 'Com', 'Sem');
+  renderBooleanChoice('farofaOptions', 'farofa', 'Com', 'Sem');
+  if (state.size) {
+    for (const k of ['refogados','massas','carnes']) renderOptions(k,state.menu[k],k);
+    updateLimits();
+  }
   renderCart();
   renderPaymentOptions();
   updatePriceSummary();
@@ -238,7 +221,7 @@ function renderBooleanChoice(containerId, stateKey, yesLabel, noLabel) {
     btn.addEventListener('click', () => {
       state[stateKey] = option.value;
       renderBooleanChoice(containerId, stateKey, yesLabel, noLabel);
-      hideBuilderStatus();
+      
       hideError();
     });
     host.appendChild(btn);
@@ -251,22 +234,22 @@ function renderOptions(containerId, options, stateKey) {
 
   const canSkip = stateKey === 'refogados' || stateKey === 'massas';
   const skipKey = stateKey === 'refogados' ? 'skipRefogado' : 'skipMassa';
+  let skipBtn;
   if (canSkip) {
-    const skipBtn = document.createElement('button');
+    skipBtn = document.createElement('button');
     skipBtn.type = 'button';
     const skipSelected = state[skipKey];
-    skipBtn.className = `option-btn${skipSelected ? ' is-selected' : ''}`;
+    skipBtn.className = `option-btn skip-choice${skipSelected ? ' is-selected' : ''}`;
     skipBtn.setAttribute("aria-pressed", String(skipSelected));
     const label = stateKey === 'refogados' ? 'Não quero refogado' : 'Não quero massa';
     skipBtn.innerHTML = `<span class="checkmark">✓</span><span>${label}</span>`;
     skipBtn.addEventListener('click', () => {
-      state[skipKey] = !state[skipKey];
+      state[skipKey] = true;
       if (state[skipKey]) state[stateKey] = [];
       hideError();
-      hideBuilderStatus();
+      
       renderOptions(containerId, options, stateKey);
     });
-    host.appendChild(skipBtn);
   }
 
   if (!options.length) {
@@ -274,6 +257,7 @@ function renderOptions(containerId, options, stateKey) {
     empty.className = 'empty-option';
     empty.textContent = 'Nenhuma opção cadastrada hoje.';
     host.appendChild(empty);
+    if (canSkip) { state[skipKey] = true; state[stateKey] = []; }
     return;
   }
   const limit = SIZES[state.size][stateKey];
@@ -289,6 +273,7 @@ function renderOptions(containerId, options, stateKey) {
     btn.addEventListener('click', () => toggleOption(stateKey, name, options));
     host.appendChild(btn);
   });
+  if (skipBtn) host.appendChild(skipBtn);
 }
 
 function toggleOption(key, value, options) {
@@ -312,22 +297,10 @@ function toggleOption(key, value, options) {
 
 function updateLimits() {
   const s = SIZES[state.size];
-  $('refogadoLimit').textContent = `Escolha ${Math.min(s.refogados, state.menu.refogados?.length || s.refogados)} ou não queira`;
-  $('massaLimit').textContent = `Escolha ${Math.min(s.massas, state.menu.massas?.length || s.massas)} ou não queira`;
-
-  const carneLimit = Math.min(s.carnes, state.menu.carnes?.length || s.carnes);
-  if (s.carnes > 1) {
-    $('carneLimit').textContent = carneLimit > 1
-      ? `Escolha 1 ou ${carneLimit} tipos • 1 tipo = carne dobrada`
-      : 'Escolha 1 tipo • carne dobrada';
-  } else {
-    $('carneLimit').textContent = 'Escolha 1 carne';
-  }
-}
-
-function renderSummary(id, items) {
-  const host = $(id);
-  host.innerHTML = items.length ? items.map(v => `<li>${escapeHtml(v)}</li>`).join('') : '<li>Sem opções cadastradas.</li>';
+  const nMassas = Math.min(s.massas, state.menu.massas.length);
+  $('refogadoLimit').textContent = state.menu.refogados.length ? 'Escolha 1 ou toque em Não quero.' : 'Sem refogado disponível hoje.';
+  $('massaLimit').textContent = nMassas ? `Escolha ${nMassas} ${nMassas === 1 ? 'opção' : 'opções'} ou toque em Não quero.` : 'Sem massa disponível hoje.';
+  $('carneLimit').textContent = s.carnes === 1 ? 'Escolha 1 carne.' : 'Escolha 2 carnes diferentes ou apenas 1 para receber em dobro.';
 }
 
 function chooseSize(size) {
@@ -337,15 +310,22 @@ function chooseSize(size) {
     btn.classList.toggle('is-selected', active);
     btn.setAttribute('aria-pressed', String(active));
   });
-  ['refogados', 'massas', 'carnes'].forEach(key => {
-    const opts = state.menu?.[key] || [];
-    state[key] = state[key].slice(0, Math.min(SIZES[size][key], opts.length));
-    if (state.menu) renderOptions(key, opts, key);
-  });
-  if (state.menu) updateLimits();
-  hideBuilderStatus();
+  $('ingredients').hidden = !size || !state.menu;
+  if (size && state.menu) {
+    for (const key of ['refogados','massas','carnes']) {
+      const opts = state.menu[key];
+      state[key] = state[key].slice(0, Math.min(SIZES[size][key], opts.length));
+      const skipped = key === 'massas' ? state.skipMassa : key === 'refogados' ? state.skipRefogado : false;
+      // When the menu offers only one option, select it transparently; multiple options require a choice.
+      if (!skipped && opts.length === 1 && !state[key].length) state[key] = [opts[0]];
+      if (opts.length === 0 && key !== 'carnes') state[key === 'massas' ? 'skipMassa' : 'skipRefogado'] = true;
+      renderOptions(key,opts,key);
+    }
+    updateLimits();
+  }
   hideError();
   updateDraftTotal();
+  updateOrderHoursUI();
 }
 
 function labelFor(key, count) {
@@ -356,11 +336,12 @@ function labelFor(key, count) {
 
 function validateDraft() {
   if (!state.menu) return 'O cardápio ainda está carregando.';
+  if (!state.size) return 'Escolha o tamanho da marmita.';
   const s = SIZES[state.size];
   const needs = [
-    ['refogados', state.menu.refogados || []],
+    ['carnes', state.menu.carnes || []],
     ['massas', state.menu.massas || []],
-    ['carnes', state.menu.carnes || []]
+    ['refogados', state.menu.refogados || []]
   ];
   for (const [key, options] of needs) {
     const required = Math.min(s[key], options.length);
@@ -369,7 +350,7 @@ function validateDraft() {
     // Médio e Grande têm 2 porções de carne, mas podem usar 1 único tipo dobrado.
     if (key === 'carnes') {
       if (required > 0 && state.carnes.length < 1) {
-        return `Escolha pelo menos 1 carne para a marmita ${s.label}.`;
+        return 'Escolha pelo menos 1 carne.';
       }
       if (state.carnes.length > required) {
         return `Escolha no máximo ${required} ${labelFor(key, required)} para a marmita ${s.label}.`;
@@ -379,7 +360,7 @@ function validateDraft() {
 
     if (!skipped && required > 0 && state[key].length !== required) {
       const extra = ' ou selecione “Não quero”.';
-      return `Escolha ${required} ${labelFor(key, required)} para a marmita ${s.label}${extra}`;
+      return `Escolha ${required} ${labelFor(key, required)}${extra}`;
     }
   }
   const qty = Math.max(0, Number($('quantity').value || 0));
@@ -409,14 +390,13 @@ function addMarmita() {
     massas: [...state.massas],
     carnes: [...state.carnes]
   };
-  const wasEditing = editingId !== null;
-  if (wasEditing) state.items = state.items.map(old => old.id === editingId ? item : old);
+  if (editingId !== null) state.items = state.items.map(old => old.id === editingId ? item : old);
   else state.items.push(item);
   editingId = null;
   renderCart();
   updatePriceSummary();
   showStage(2);
-  showBuilderStatus(wasEditing ? 'Marmita atualizada!' : `${qty} ${qty === 1 ? 'marmita incluída' : 'marmitas incluídas'} no seu pedido!`);
+
 }
 
 function resetDraftForNextItem() {
@@ -427,13 +407,9 @@ function resetDraftForNextItem() {
   state.skipMassa = false;
   state.beans = true;
   state.farofa = true;
-  renderBooleanChoice('beanOptions', 'beans', 'Com feijão', 'Sem feijão');
-  renderBooleanChoice('farofaOptions', 'farofa', 'Com farofa', 'Sem farofa');
+  renderBooleanChoice('beanOptions', 'beans', 'Com', 'Sem');
+  renderBooleanChoice('farofaOptions', 'farofa', 'Com', 'Sem');
   $('quantity').value = '1';
-  if (!state.menu) return;
-  renderOptions('refogados', state.menu.refogados || [], 'refogados');
-  renderOptions('massas', state.menu.massas || [], 'massas');
-  renderOptions('carnes', state.menu.carnes || [], 'carnes');
 }
 
 function formatCarnes(item) {
@@ -445,63 +421,35 @@ function formatCarnes(item) {
 function renderCart() {
   const host = $('cartItems');
   host.innerHTML = '';
-  const totalQty = state.items.reduce((sum, item) => sum + item.qty, 0);
-  $('cartCount').textContent = `${totalQty} ${totalQty === 1 ? 'marmita' : 'marmitas'}`;
-  $('cartEmpty').hidden = state.items.length > 0;
-  $('clearCartBtn').hidden = state.items.length === 0;
+  const totalQty = state.items.reduce((sum,item) => sum+item.qty,0);
+  $('cartCount').textContent = `${totalQty} ${totalQty === 1 ? 'marmita no pedido' : 'marmitas no pedido'}`;
   $('reviewSubtotal').textContent = money(getTotals().subtotal);
-  $('checkoutBtn').disabled = !state.items.length || !isOrderOpen();
-
-  state.items.forEach((item, index) => {
+  state.items.forEach(item => {
     const div = document.createElement('article');
     div.className = 'cart-item';
     div.innerHTML = `
-      <div class="cart-item__top">
-        <div>
-          <span class="cart-item__number">Marmita ${index + 1}</span>
-          <strong>${item.qty}x ${escapeHtml(item.sizeLabel)}</strong>
-        </div>
-        <div class="cart-item__price">${money(item.unitPrice * item.qty)}</div>
-      </div>
+      <div class="cart-item__top"><strong>${item.qty}x ${escapeHtml(item.sizeLabel)}</strong><span class="cart-item__price">${money(item.unitPrice * item.qty)}</span></div>
       <div class="cart-item__details">
-        <span>${escapeHtml(item.rice)} • Feijão: ${item.beans ? 'sim' : 'não'} • Farofa: ${item.farofa ? 'sim' : 'não'}</span>
-        <span>Refogado: ${item.skipRefogado ? 'Não quero' : escapeHtml(item.refogados.join(' + ') || '—')}</span>
-        <span>Massa: ${item.skipMassa ? 'Não quero' : escapeHtml(item.massas.join(' + ') || '—')}</span>
-        <span>Carne: ${escapeHtml(formatCarnes(item))}</span>
+        <span><b>Carne:</b> ${escapeHtml(formatCarnes(item))}</span>
+        <span>Massa: ${item.skipMassa ? 'Sem' : escapeHtml(item.massas.join(' + ') || 'Sem')} · Refogado: ${item.skipRefogado ? 'Sem' : escapeHtml(item.refogados.join(' + ') || 'Sem')}</span>
+        <span>${escapeHtml(item.rice)} · ${item.beans ? 'Com' : 'Sem'} feijão · ${item.farofa ? 'Com' : 'Sem'} farofa</span>
       </div>
-      <div class="cart-item-actions"><button class="edit-item-btn" type="button" data-edit-item="${item.id}">Editar marmita</button>
-      <button class="remove-item-btn" type="button" data-remove-item="${item.id}">Remover</button></div>`;
+      <div class="cart-item-actions"><button class="edit-item-btn" type="button" data-edit-item="${item.id}">Editar</button><button class="remove-item-btn" type="button" data-remove-item="${item.id}">Remover</button></div>`;
     host.appendChild(div);
   });
+  updateOrderHoursUI();
 }
 
 function removeCartItem(id) {
   state.items = state.items.filter(item => item.id !== id);
   renderCart();
   updatePriceSummary();
-  hideBuilderStatus();
+  
   hideError();
-  if (!state.items.length) startNewDraft();
-}
-
-function clearCart() {
-  if (!window.confirm('Deseja remover todas as marmitas do pedido?')) return;
-  state.items = [];
-  renderCart();
-  updatePriceSummary();
-  hideBuilderStatus();
-  hideError();
-  startNewDraft();
-}
-
-function showBuilderStatus(message) {
-  const box = $('builderStatus');
-  box.textContent = message;
-  box.hidden = false;
-}
-
-function hideBuilderStatus() {
-  $('builderStatus').hidden = true;
+  if (!state.items.length) {
+    if (isOrderOpen()) startNewDraft();
+    else { editingId = null; chooseSize(null); showStage(1); }
+  }
 }
 
 function chooseFulfillment(mode) {
@@ -519,19 +467,14 @@ function chooseFulfillment(mode) {
 
 function renderPaymentOptions() {
   document.querySelectorAll('.payment-card').forEach(btn => {
-    btn.hidden = false;
     const active = btn.dataset.payment === state.payment;
     btn.classList.toggle('is-selected', active);
     btn.setAttribute('aria-pressed', String(active));
   });
   $('cashChangeWrap').hidden = state.payment !== 'cash';
-  $('pixNotice').hidden = false;
   $('paymentHelper').textContent = state.fulfillment === 'delivery'
-    ? 'Pagamento somente na entrega'
-    : 'Pagamento somente no caixa';
-  $('pixNotice').textContent = state.fulfillment === 'delivery'
-    ? 'Pagamento somente no momento da entrega. Escolha entre cartão, dinheiro ou PIX. Não há pagamento antecipado pelo site.'
-    : 'Pagamento somente no caixa no momento da retirada. Escolha entre cartão, dinheiro ou PIX. Não há pagamento antecipado pelo site.';
+    ? 'Pagamento somente na entrega. Pix pela maquininha.'
+    : state.fulfillment === 'pickup' ? 'Pagamento somente no caixa da loja.' : 'Pagamento somente no recebimento ou no caixa.';
 }
 
 function choosePayment(payment) {
@@ -546,27 +489,26 @@ function getTotals() {
 }
 
 function updatePriceSummary() {
-  if (!$('subtotalValue')) return;
   const { subtotal, total } = getTotals();
   $('subtotalValue').textContent = money(subtotal);
-  $('deliveryValue').textContent = state.fulfillment === 'pickup'
-    ? 'Grátis (retirada)'
-    : 'Informada no WhatsApp';
-  $('totalValue').textContent = state.fulfillment === 'pickup'
-    ? money(total)
-    : 'A confirmar';
+  $('deliveryValue').textContent = state.fulfillment === 'pickup' ? 'Sem taxa' : state.fulfillment === 'delivery' ? 'A informar no WhatsApp' : 'A escolher';
+  $('totalValue').textContent = state.fulfillment === 'pickup' ? money(total) : state.fulfillment === 'delivery' ? money(total) + ' + entrega' : '—';
+  $('checkoutDockTotal').textContent = money(subtotal);
+  $('checkoutDockLabel').textContent = state.fulfillment === 'delivery' ? 'Marmitas + taxa à parte' : 'Marmitas';
 }
 
 function validateOrder() {
   if (!state.items.length) return 'Monte pelo menos uma marmita para continuar.';
-  if (!$('customerName').value.trim()) return 'Informe seu nome antes de enviar o pedido.';
-  if (!state.payment) return 'Escolha a forma de pagamento.';
+  if (!state.fulfillment) return 'Escolha entrega ou retirada.';
 
   if (state.fulfillment === 'delivery') {
     if ($('deliveryCep').value.replace(/\D/g,'').length !== 8) return 'Informe o CEP com 8 números para entrega.';
     if (!$('deliveryStreet').value.trim()) return 'Informe o endereço/rua para entrega.';
     if (!$('deliveryNumber').value.trim()) return 'Informe o número do endereço.';
   }
+
+  if (!$('customerName').value.trim()) return 'Informe seu nome.';
+  if (!state.payment) return 'Escolha a forma de pagamento.';
 
   if (state.payment === 'cash' && $('changeFor').value.trim()) {
     const change = parseBrazilianMoney($('changeFor').value);
@@ -651,7 +593,7 @@ function buildMessage() {
   } else if (state.payment === 'card') {
     lines.push('Pagamento com cartão no momento da entrega.');
   } else {
-    lines.push('Pagamento via PIX no momento da entrega.');
+    lines.push('Pagamento via PIX na maquininha no momento da entrega.');
   }
 
   if (state.payment === 'cash' && $('changeFor').value.trim()) {
@@ -684,6 +626,7 @@ function formatCepInput(value) {
 
 let cepLookupController = null;
 let lastCepLookup = '';
+let autoFilledStreet = '';
 
 function setCepStatus(message, type = 'neutral') {
   const status = $('cepStatus');
@@ -697,6 +640,8 @@ async function lookupCep(rawCep) {
   const street = $('deliveryStreet');
 
   if (digits.length !== 8) {
+    if (street && autoFilledStreet && street.value === autoFilledStreet) street.value = '';
+    autoFilledStreet = '';
     lastCepLookup = '';
     if (cepLookupController) cepLookupController.abort();
     setCepStatus('Digite os 8 números do CEP para preencher a rua automaticamente.');
@@ -707,11 +652,13 @@ async function lookupCep(rawCep) {
 
   if (cepLookupController) cepLookupController.abort();
   cepLookupController = new AbortController();
+  const controller = cepLookupController;
+  const streetBefore = street?.value || '';
   setCepStatus('Buscando CEP...', 'loading');
 
   try {
     const response = await fetch(`/api/cep?cep=${digits}&t=${Date.now()}`, {
-      signal: cepLookupController.signal,
+      signal: controller.signal,
       cache: 'no-store',
       headers: { 'accept': 'application/json', 'cache-control': 'no-cache' }
     });
@@ -719,24 +666,28 @@ async function lookupCep(rawCep) {
     let data = {};
     try { data = await response.json(); } catch {}
 
+    if (controller.signal.aborted || $('deliveryCep').value.replace(/\D/g,'') !== digits) return;
     if (!response.ok || !data.ok) {
       lastCepLookup = '';
-      if (street) street.value = '';
       setCepStatus(data.error || 'CEP não encontrado. Confira o número informado.', response.status === 404 ? 'error' : 'warning');
       return;
     }
 
     lastCepLookup = digits;
     if (street && data.street) {
+      if (street.value !== streetBefore && street.value !== autoFilledStreet) {
+        setCepStatus('CEP encontrado. Confira a rua informada.', 'success');
+        return;
+      }
       street.value = data.street;
+      autoFilledStreet = data.street;
       street.dispatchEvent(new Event('input', { bubbles: true }));
       setCepStatus('Rua preenchida automaticamente.', 'success');
       const number = $('deliveryNumber');
-      if (number) number.focus();
+      if (number && document.activeElement === $('deliveryCep')) number.focus();
     } else {
-      if (street) street.value = '';
       setCepStatus('CEP encontrado, mas a rua não veio cadastrada. Preencha a rua manualmente.', 'warning');
-      if (street) street.focus();
+      if (street && document.activeElement === $('deliveryCep')) street.focus();
     }
   } catch (error) {
     if (error && error.name === 'AbortError') return;
@@ -802,57 +753,57 @@ function showError(message) {
   const text = message.toLowerCase();
   let target = null;
   if (stage === 1) {
-    if (text.includes('refogado')) target = $('refogados');
+    if (text.includes('carne')) target = $('carnes');
+    else if (text.includes('refogado')) target = $('refogados');
     else if (text.includes('massa') && !text.includes('massas valaretto')) target = $('massas');
-    else if (text.includes('carne')) target = $('carnes');
     else if (text.includes('quantidade')) target = $('quantity');
-  } else if (stage === 3) {
-    if (text.includes('nome')) target = $('customerName');
+    else if (text.includes('tamanho')) target = $('sizeGrid');
+  } else {
+    if (text.includes('entrega ou retirada')) target = document.querySelector('.fulfillment-grid');
+    else if (text.includes('nome')) target = $('customerName');
     else if (text.includes('cep')) target = $('deliveryCep');
     else if (text.includes('rua')) target = $('deliveryStreet');
     else if (text.includes('número')) target = $('deliveryNumber');
     else if (text.includes('troco')) target = $('changeFor');
     else if (text.includes('pagamento')) target = document.querySelector('.payment-grid');
   }
-  const group = target?.closest('.form-section') || $('pedido-title').closest('.section-heading');
-  group.insertAdjacentElement('afterbegin', box);
+  const group = target?.closest('.form-section');
+  if (group) group.insertBefore(box,group.querySelector('legend').nextSibling);
+  else $('pedido-title').insertAdjacentElement('afterend',box);
   box.hidden = false;
-  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  box.scrollIntoView({behavior:'smooth',block:'center'});
 }
 
 function hideError() { $('formError').hidden = true; }
 function escapeHtml(value = '') { return String(value).replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#039;', '"': '&quot;' }[c])); }
 
+
 // Eventos
-document.querySelectorAll('.size-card').forEach(btn => btn.addEventListener('click', () => chooseSize(btn.dataset.size)));
+document.querySelectorAll('.size-card').forEach(btn => btn.addEventListener('click', () => {
+  if (!state.menu) return;
+  chooseSize(btn.dataset.size);
+}));
 document.querySelectorAll('.fulfillment-card').forEach(btn => btn.addEventListener('click', () => chooseFulfillment(btn.dataset.mode)));
 document.querySelectorAll('.payment-card').forEach(btn => btn.addEventListener('click', () => choosePayment(btn.dataset.payment)));
-$('quantity').addEventListener('input', () => { hideBuilderStatus(); hideError(); updateDraftTotal(); });
+function changeQuantity(delta) {
+  $('quantity').value = String(Math.max(1,Math.min(20,Number($('quantity').value)+delta)));
+  hideError(); updateDraftTotal();
+}
+$('quantityMinus').addEventListener('click',()=>changeQuantity(-1));
+$('quantityPlus').addEventListener('click',()=>changeQuantity(1));
 $('addMarmitaBtn').addEventListener('click', addMarmita);
-$('clearCartBtn').addEventListener('click', clearCart);
 $('anotherMarmitaBtn').addEventListener('click', startNewDraft);
-$('checkoutBtn').addEventListener('click', () => {
-  if (!ensureOrderOpen() || !state.items.length) return;
-  hideBuilderStatus();
-  showStage(3);
-});
 $('backFromBuilder').addEventListener('click', cancelDraft);
-$('backToReview').addEventListener('click', () => showStage(2));
 $('cartItems').addEventListener('click', (event) => {
   const edit = event.target.closest('[data-edit-item]');
   if (edit) return editCartItem(Number(edit.dataset.editItem));
   const btn = event.target.closest('[data-remove-item]');
-  if (!btn) return;
-  removeCartItem(Number(btn.dataset.removeItem));
+  if (btn) removeCartItem(Number(btn.dataset.removeItem));
 });
 $('whatsappBtn').addEventListener('click', sendWhatsApp);
-
-document.body.classList.add('has-wizard-dock');
 updateDraftTotal();
 updateOrderHoursUI();
-setInterval(updateOrderHoursUI, 30000);
-
-chooseFulfillment('pickup');
+setInterval(updateOrderHoursUI,30000);
 renderPaymentOptions();
 renderCart();
 updatePriceSummary();
