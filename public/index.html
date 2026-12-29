@@ -31,243 +31,138 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=20261203-pedido-guiado" />
+  <link rel="stylesheet" href="assets/styles.css?v=20261229-pedido-facil" />
 </head>
 <body>
-  <header class="hero">
-    <div class="hero__glow hero__glow--one"></div>
-    <div class="hero__glow hero__glow--two"></div>
-    <div class="container hero__inner">
+  <header class="site-top">
+    <div class="site-top-inner">
       <img class="brand-logo" src="assets/logo.png" alt="Massas Valaretto Rotisserie" />
-      <div class="hero__copy">
-        <span class="eyebrow">Marmita do dia</span>
-        <h1>Sua marmita em 3 passos.</h1>
-        <p>Monte sua marmita, confira seu pedido e finalize pelo WhatsApp.</p>
-      </div>
+      <div><h1>Peça sua marmita</h1><p id="menuDate" aria-live="polite">Carregando cardápio...</p></div>
     </div>
   </header>
-
   <div id="orderHoursBanner" class="order-hours-banner" hidden>
-    <div class="container order-hours-banner__inner">
-      <div>
-        <strong id="orderHoursTitle">Pedidos encerrados</strong>
-        <span id="orderHoursText">Aceitamos pedidos diariamente das 07:00 às 13:30.</span>
-      </div>
-      <span class="order-hours-badge">07:00–13:30</span>
-    </div>
+    <strong>Pedidos encerrados</strong>
+    <span>Pedidos todos os dias das 07:00 às 13:30.</span>
   </div>
-
-  <main class="container main-grid">
+  <main class="main-grid">
     <section class="order-panel" aria-labelledby="pedido-title">
-      <div class="section-heading">
-        <div>
-          <span class="eyebrow eyebrow--green" id="stageLabel">Etapa 1 de 3</span>
-          <h2 id="pedido-title" tabindex="-1">Monte sua marmita</h2>
-        </div>
-        <span id="menuDate" class="date-pill">Carregando cardápio...</span>
-      </div>
-
       <nav class="wizard-progress" aria-label="Etapas do pedido">
-        <span data-progress="1" aria-current="step"><b>1</b> Montar</span>
-        <span data-progress="2"><b>2</b> Conferir</span>
-        <span data-progress="3"><b>3</b> Finalizar</span>
+        <span data-progress="1" aria-current="step"><b>1</b> Escolher marmita</span>
+        <span data-progress="2"><b>2</b> Enviar pedido</span>
       </nav>
-      <div id="wizardBuild">
-      <button id="backFromBuilder" class="wizard-back" type="button" hidden>← Voltar ao meu pedido</button>
-      <p class="wizard-intro">Escolha o tamanho e os ingredientes. Depois toque em <strong>Continuar pedido</strong>.</p>
-      <div class="size-grid" id="sizeGrid">
-        <button class="size-card is-selected" type="button" data-size="mini" aria-pressed="true">
-          <div class="size-card__top"><span class="size-dot size-dot--mini"></span><strong>Mini</strong><span>R$ 25,00</span></div>
-          <p>Até 1 refogado • até 1 massa • 1 carne</p>
-        </button>
-        <button class="size-card" type="button" data-size="medio" aria-pressed="false">
-          <div class="size-card__top"><span class="size-dot size-dot--medio"></span><strong>Médio</strong><span>R$ 30,00</span></div>
-          <p>Até 1 refogado • até 1 massa • 2 porções de carne</p>
-        </button>
-        <button class="size-card" type="button" data-size="grande" aria-pressed="false">
-          <div class="size-card__top"><span class="size-dot size-dot--grande"></span><strong>Grande</strong><span>R$ 40,00</span></div>
-          <p>Até 1 refogado • até 2 massas • 2 porções de carne</p>
-        </button>
-      </div>
-
-      <div class="form-section fixed-card">
-        <div class="form-title-row">
-          <div><span class="step">01</span><h3>Acompanhamentos</h3></div>
-          <span class="helper">Arroz incluso • feijão e farofa opcionais</span>
-        </div>
-        <div class="fixed-list">
-          <div class="fixed-item">
-            <div><span class="fixed-icon">🍚</span><div><strong>Arroz</strong><small>Escolha uma opção</small></div></div>
-            <div id="riceOptions" class="segmented"></div>
-          </div>
-          <div class="fixed-item">
-            <div><span class="fixed-icon">🫘</span><div><strong>Feijão</strong><small>Escolha com ou sem</small></div></div>
-            <div id="beanOptions" class="segmented choice-yes-no" aria-label="Escolha de feijão"></div>
-          </div>
-          <div class="fixed-item">
-            <div><span class="fixed-icon">🥣</span><div><strong>Farofa</strong><small>Escolha com ou sem</small></div></div>
-            <div id="farofaOptions" class="segmented choice-yes-no" aria-label="Escolha de farofa"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="form-section">
-        <div class="form-title-row"><div><span class="step">02</span><h3>Refogado</h3></div><span class="selection-limit" id="refogadoLimit">Escolha 1 ou não queira</span></div>
-        <div id="refogados" class="option-grid"></div>
-      </div>
-
-      <div class="form-section">
-        <div class="form-title-row"><div><span class="step">03</span><h3>Massa</h3></div><span class="selection-limit" id="massaLimit">Escolha 1 ou não queira</span></div>
-        <div id="massas" class="option-grid"></div>
-      </div>
-
-      <div class="form-section">
-        <div class="form-title-row"><div><span class="step">04</span><h3>Carne</h3></div><span class="selection-limit" id="carneLimit">Escolha 1</span></div>
-        <div id="carnes" class="option-grid option-grid--meats"></div>
-      </div>
-
-      <div class="form-section add-marmita-card">
-        <div class="form-title-row">
-          <div><span class="step">05</span><h3>Quantidade</h3></div>
-          <span class="selection-limit">Marmitas iguais a esta</span>
-        </div>
-        <div class="add-marmita-row">
-          <label class="qty-field"><span>Quantidade desta marmita</span><input id="quantity" type="number" min="1" max="20" value="1" inputmode="numeric" /></label>
-        </div>
-      </div>
-      </div>
-
-      <div id="wizardReview" hidden>
-        <div id="builderStatus" class="builder-status" role="status" hidden></div>
-        <h3 class="wizard-question">Deseja mais alguma marmita?</h3>
-        <div class="wizard-actions">
-          <button id="anotherMarmitaBtn" class="wizard-secondary" type="button">Sim, quero mais uma marmita <span aria-hidden="true">＋</span></button>
-          <button id="checkoutBtn" class="wizard-primary" type="button">Não, quero finalizar meu pedido <span aria-hidden="true">→</span></button>
-        </div>
-        <div class="cart-box">
-          <div class="cart-head">
-            <div><strong>Seu pedido</strong><small id="cartCount">0 marmitas</small></div>
-            <button id="clearCartBtn" class="clear-cart-btn" type="button" hidden>Limpar pedido</button>
-          </div>
-          <div id="cartEmpty" class="cart-empty">Nenhuma marmita adicionada ainda.</div>
-          <div id="cartItems" class="cart-items"></div>
-        </div>
-        <div class="wizard-review-total"><strong>Subtotal das marmitas</strong><strong id="reviewSubtotal">R$ 0,00</strong></div>
-      </div>
-
-      <div id="wizardCheckout" hidden>
-      <button id="backToReview" class="wizard-back" type="button">← Voltar e conferir marmitas</button>
-      <div class="form-section customer-card">
-        <div class="form-title-row"><div><h3>Qual é seu nome?</h3></div></div>
-        <div class="input-grid customer-input-grid">
-          <label><span>Nome</span><input id="customerName" type="text" autocomplete="name" placeholder="Seu nome" /></label>
-        </div>
-      </div>
-      <div class="form-section">
-        <div class="form-title-row"><div><h3>Como deseja receber?</h3></div></div>
-        <div class="fulfillment-grid">
-          <button class="fulfillment-card is-selected" type="button" data-mode="pickup" aria-pressed="true">
-            <span class="fulfillment-icon">🏪</span><span><strong>Retirada na loja</strong><small>Sem taxa de entrega</small></span>
-          </button>
-          <button class="fulfillment-card" type="button" data-mode="delivery" aria-pressed="false">
-            <span class="fulfillment-icon">🛵</span><span><strong>Entrega</strong><small>Taxa informada pelo WhatsApp</small></span>
-          </button>
-        </div>
-
-        <div id="deliveryFields" class="delivery-fields" hidden>
-          <div class="delivery-head">
-            <div><strong>Endereço de entrega</strong><small>Preencha os dados separados para o endereço chegar certinho no WhatsApp.</small></div>
-          </div>
-          <div class="address-grid">
-            <label class="cep-field">
-              <span>CEP</span>
-              <input id="deliveryCep" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="15000-000" />
-              <small id="cepStatus" class="cep-status">Digite o CEP para preencher a rua automaticamente.</small>
-            </label>
-            <label class="street-field">
-              <span>Endereço / Rua</span>
-              <input id="deliveryStreet" type="text" autocomplete="address-line1" placeholder="Ex.: Rua José Bonifácio" />
-            </label>
-            <label>
-              <span>Número</span>
-              <input id="deliveryNumber" type="text" inputmode="numeric" placeholder="110" />
-            </label>
-            <label class="address-wide">
-              <span>Complemento <small>(opcional)</small></span>
-              <input id="deliveryComplement" type="text" autocomplete="address-line2" placeholder="Apto, bloco, referência..." />
-            </label>
-          </div>
-          <p class="delivery-note delivery-note--highlight">A taxa de entrega será informada pelo atendimento no WhatsApp antes da confirmação do pedido.</p>
-        </div>
-      </div>
-
-      <div class="form-section payment-section">
-        <div class="form-title-row">
-          <div><h3>Forma de pagamento</h3></div>
-          <span class="helper" id="paymentHelper">Escolha uma opção</span>
-        </div>
-        <div class="payment-grid">
-          <button class="payment-card" type="button" data-payment="card">
-            <span class="payment-icon">💳</span><span><strong>Cartão</strong><small>Crédito ou débito</small></span>
-          </button>
-          <button class="payment-card" type="button" data-payment="cash">
-            <span class="payment-icon">💵</span><span><strong>Dinheiro</strong><small>Pagamento no recebimento</small></span>
-          </button>
-          <button class="payment-card" type="button" data-payment="pix">
-            <span class="payment-icon">◈</span><span><strong>PIX</strong><small>Pagamento no recebimento</small></span>
-          </button>
-        </div>
-        <div id="cashChangeWrap" class="cash-change" hidden>
-          <label><span>Troco para quanto? <small>(opcional)</small></span><input id="changeFor" type="text" inputmode="decimal" placeholder="Ex.: 100,00"></label>
-        </div>
-        <p id="pixNotice" class="payment-notice">Não há pagamento antecipado pelo site.</p>
-      </div>
-
-      <div class="price-summary">
-        <div><span>Subtotal das marmitas</span><strong id="subtotalValue">R$ 0,00</strong></div>
-        <div><span>Entrega</span><strong id="deliveryValue">Grátis (retirada)</strong></div>
-        <div class="price-summary__total"><span>Total do pedido</span><strong id="totalValue">R$ 0,00</strong></div>
-      </div>
-
-      <p class="wizard-final-note">Ao continuar, o WhatsApp abrirá com seu pedido. Toque em enviar no WhatsApp para concluir.</p>
-      </div>
+      <h2 id="pedido-title" tabindex="-1">Monte sua marmita</h2>
       <div id="formError" class="form-error" role="alert" hidden></div>
-      <p id="menuNotice" class="notice"></p>
+      <p id="menuNotice" class="notice" aria-live="polite"></p>
+      <div id="wizardBuild">
+        <button id="backFromBuilder" class="text-btn" type="button" hidden>← Voltar ao pedido sem salvar</button>
+        <fieldset class="form-section" id="sizeSection">
+          <legend>Qual o tamanho?</legend>
+          <div class="size-grid" id="sizeGrid">
+            <button class="size-card" type="button" data-size="mini" aria-pressed="false"><strong>Mini</strong><span class="size-price">R$ 25</span><small>1 carne</small><small>1 massa</small></button>
+            <button class="size-card" type="button" data-size="medio" aria-pressed="false"><strong>Médio</strong><span class="size-price">R$ 30</span><small>2 porções de carne</small><small>1 massa</small></button>
+            <button class="size-card" type="button" data-size="grande" aria-pressed="false"><strong>Grande</strong><span class="size-price">R$ 40</span><small>2 porções de carne</small><small>2 massas</small></button>
+          </div>
+        </fieldset>
+        <div id="ingredients" hidden>
+          <fieldset class="form-section" id="meatSection">
+            <legend>Escolha a carne</legend>
+            <p class="helper" id="carneLimit"></p>
+            <div id="carnes" class="option-grid"></div>
+          </fieldset>
+          <fieldset class="form-section">
+            <legend>Escolha a massa</legend>
+            <p class="helper" id="massaLimit"></p>
+            <div id="massas" class="option-grid"></div>
+          </fieldset>
+          <fieldset class="form-section">
+            <legend>Escolha o refogado</legend>
+            <p class="helper" id="refogadoLimit"></p>
+            <div id="refogados" class="option-grid"></div>
+          </fieldset>
+          <fieldset class="form-section accompaniments">
+            <legend>Acompanhamentos</legend>
+            <div class="fixed-item">
+              <strong>Arroz</strong>
+              <div id="riceOptions" class="segmented" aria-label="Tipo de arroz"></div>
+            </div>
+            <div class="fixed-item">
+              <strong>Feijão</strong>
+              <div id="beanOptions" class="segmented" aria-label="Feijão"></div>
+            </div>
+            <div class="fixed-item">
+              <strong>Farofa</strong>
+              <div id="farofaOptions" class="segmented" aria-label="Farofa"></div>
+            </div>
+          </fieldset>
+          <fieldset class="form-section quantity-section">
+            <legend>Quantas marmitas iguais?</legend>
+            <div class="quantity-row">
+              <div class="stepper">
+                <button type="button" id="quantityMinus" aria-label="Diminuir quantidade">−</button>
+                <input id="quantity" type="number" min="1" max="20" value="1" inputmode="numeric" aria-label="Quantidade de marmitas" readonly />
+                <button type="button" id="quantityPlus" aria-label="Aumentar quantidade">+</button>
+              </div>
+              <p>Para montar outra diferente, será possível adicionar na próxima tela.</p>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+      <div id="wizardCheckout" hidden>
+        <div class="cart-box">
+          <div class="cart-head"><strong id="cartCount">Seu pedido</strong><strong id="reviewSubtotal">R$ 0,00</strong></div>
+          <div id="cartItems" class="cart-items"></div>
+          <button id="anotherMarmitaBtn" class="secondary-btn" type="button">+ Adicionar outra marmita</button>
+        </div>
+        <fieldset class="form-section">
+          <legend>Entrega ou retirada?</legend>
+          <div class="fulfillment-grid">
+            <button class="fulfillment-card" type="button" data-mode="delivery" aria-pressed="false"><strong>Entrega</strong><small>Taxa informada no WhatsApp</small></button>
+            <button class="fulfillment-card" type="button" data-mode="pickup" aria-pressed="false"><strong>Retirar na loja</strong><small>Sem taxa</small></button>
+          </div>
+          <div id="deliveryFields" class="delivery-fields" hidden>
+            <div class="address-grid">
+              <label><span>CEP</span><input id="deliveryCep" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" /><small id="cepStatus" class="cep-status">A rua será preenchida automaticamente.</small></label>
+              <label><span>Rua</span><input id="deliveryStreet" type="text" autocomplete="address-line1" placeholder="Nome da rua" /></label>
+              <label><span>Número</span><input id="deliveryNumber" type="text" inputmode="numeric" placeholder="Ex.: 110" /></label>
+              <label><span>Complemento (opcional)</span><input id="deliveryComplement" type="text" autocomplete="address-line2" placeholder="Apto, bloco, referência..." /></label>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="form-section">
+          <legend>Seu nome</legend>
+          <input id="customerName" type="text" autocomplete="name" placeholder="Digite seu nome" aria-label="Seu nome" />
+        </fieldset>
+        <fieldset class="form-section">
+          <legend>Como vai pagar?</legend>
+          <div class="payment-grid">
+            <button class="payment-card" type="button" data-payment="card" aria-pressed="false">Cartão</button>
+            <button class="payment-card" type="button" data-payment="cash" aria-pressed="false">Dinheiro</button>
+            <button class="payment-card" type="button" data-payment="pix" aria-pressed="false">Pix</button>
+          </div>
+          <div id="cashChangeWrap" class="cash-change" hidden>
+            <label><span>Troco para quanto? (opcional)</span><input id="changeFor" type="text" inputmode="decimal" placeholder="Ex.: 100,00"></label>
+          </div>
+          <p id="paymentHelper" class="helper">Pagamento somente ao receber ou retirar.</p>
+        </fieldset>
+        <div class="price-summary">
+          <div><span>Marmitas</span><strong id="subtotalValue">R$ 0,00</strong></div>
+          <div><span>Entrega</span><strong id="deliveryValue">A escolher</strong></div>
+          <div class="price-summary__total"><span>Total</span><strong id="totalValue">—</strong></div>
+        </div>
+        <p class="final-note">Ao abrir o WhatsApp, toque no botão de enviar para concluir seu pedido.</p>
+      </div>
     </section>
-
-    <aside class="menu-card">
-      <div class="menu-card__header">
-        <div><span class="eyebrow eyebrow--light">Hoje tem</span><h2>Cardápio do dia</h2></div>
-        <span class="fresh-badge">Feito hoje</span>
-      </div>
-      <div class="menu-card__body">
-        <div class="menu-group"><span class="menu-emoji">🥗</span><div><h3>Refogados</h3><ul id="summaryRefogados"></ul></div></div>
-        <div class="menu-group"><span class="menu-emoji">🍝</span><div><h3>Massas</h3><ul id="summaryMassas"></ul></div></div>
-        <div class="menu-group"><span class="menu-emoji">🍖</span><div><h3>Carnes</h3><ul id="summaryCarnes"></ul></div></div>
-      </div>
-      <div class="menu-card__footer">
-        <strong>Mini R$25 • Médio R$30 • Grande R$40</strong>
-        <span>Arroz incluso. Feijão, farofa, refogado e massa podem ser retirados.</span>
-      </div>
-    </aside>
   </main>
-
   <div id="wizardDock" class="wizard-dock">
     <div id="buildDock" class="wizard-dock-inner">
-      <div class="dock-total"><small id="draftLabel">Sua marmita</small><strong id="draftTotal">R$ 25,00</strong></div>
-      <button id="addMarmitaBtn" class="add-marmita-btn" type="button"><strong>Continuar pedido</strong><span aria-hidden="true">→</span></button>
+      <div class="dock-total"><small id="draftLabel">Escolha o tamanho</small><strong id="draftTotal">—</strong></div>
+      <button id="addMarmitaBtn" class="primary-btn" type="button" disabled><strong>Finalizar pedido</strong><span aria-hidden="true">→</span></button>
     </div>
     <div id="checkoutDock" class="wizard-dock-inner" hidden>
-      <button id="whatsappBtn" class="whatsapp-btn" type="button">
-        <span class="whatsapp-icon">✆</span>
-        <span><strong>Enviar pedido no WhatsApp</strong><small>17 98113-0555</small></span>
-        <span class="arrow">→</span>
-      </button>
+      <div class="dock-total"><small id="checkoutDockLabel">Marmitas</small><strong id="checkoutDockTotal">R$ 0,00</strong></div>
+      <button id="whatsappBtn" class="primary-btn whatsapp-btn" type="button" disabled><strong>Enviar no WhatsApp</strong><span aria-hidden="true">→</span></button>
     </div>
   </div>
-  <footer class="site-footer">
-    <div class="container"><img src="assets/logo.png" alt="Massas Valaretto" /><p>Pedido de marmita • atendimento via WhatsApp</p></div>
-  </footer>
-  <script src="assets/app.js?v=20261214-precos" defer></script>
+  <script src="assets/app.js?v=20261229-pedido-facil" defer></script>
 </body>
 </html>
